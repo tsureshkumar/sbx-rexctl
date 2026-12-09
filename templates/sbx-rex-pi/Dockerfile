@@ -36,12 +36,14 @@ RUN id -u agent >/dev/null 2>&1 || useradd -m -s /bin/bash agent \
   && chmod 0700 /home/agent/.ssh \
   && chown -R agent:agent /home/agent
 
-# Optional Rex binary installation (from REX_BIN_URL or pre-existing in base image)
+# Rex installation (explicit REX_BIN_URL, pre-installed in base image, or official apt repo)
 RUN if [ -n "${REX_BIN_URL}" ]; then \
       curl -fsSL "${REX_BIN_URL}" -o /usr/local/bin/rex && chmod 0755 /usr/local/bin/rex; \
+    elif ! command -v rex >/dev/null 2>&1; then \
+      curl -fsSL https://pkgs.superlogical.com/rex/install.sh | sh; \
     fi \
-  && if [ "${REQUIRE_REX}" = "1" ] && [ ! -x /usr/local/bin/rex ]; then \
-      echo "ERROR: /usr/local/bin/rex not found. Pass --build-arg REX_BIN_URL=<url> or use a base image with rex." >&2; \
+  && if [ "${REQUIRE_REX}" = "1" ] && ! command -v rex >/dev/null 2>&1; then \
+      echo "ERROR: rex binary not found after installation." >&2; \
       exit 1; \
     fi
 
@@ -57,7 +59,7 @@ RUN jq -n --arg p "${PI_DEFAULT_PROVIDER}" --arg m "${PI_DEFAULT_MODEL}" \
 COPY --chown=agent:agent skills/rex-orchestrator/SKILL.md /home/agent/.pi/skills/rex-orchestrator/SKILL.md
 
 # Wire Rex lifecycle hooks & skills if rex binary is present
-RUN if [ -x /usr/local/bin/rex ]; then \
+RUN if command -v rex >/dev/null 2>&1; then \
       su - agent -c "rex skill setup"; \
     fi
 
