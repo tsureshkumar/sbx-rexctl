@@ -47,8 +47,10 @@ echo "${LS_JSON}" | grep -q '"workspace": "ws-beta"'
 echo "${LS_JSON}" | grep -q '"status": "running"'
 
 echo "==> 3.2 Host Isolation & Security Audit"
-if pgrep -fl "rex server|pi" >/dev/null 2>&1; then
-  echo "ERROR: found rex server or pi process running directly on host" >&2
+if pgrep -fl "(^|/)rex server" >/dev/null 2>&1 || pgrep -xl "pi" >/dev/null 2>&1; then
+  echo "ERROR: found rex server or pi process running directly on host:" >&2
+  pgrep -fl "(^|/)rex server" >&2 || true
+  pgrep -xl "pi" >&2 || true
   exit 1
 fi
 
