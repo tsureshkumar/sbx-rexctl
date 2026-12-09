@@ -91,6 +91,28 @@ func (f *fakeRex) Attach(_ context.Context, sshURI string, mode rexclient.Attach
 	return nil
 }
 
+type fakeTunnel struct {
+	started []int
+	stopped []int
+	nextPID int
+}
+
+func newFakeTunnel() *fakeTunnel {
+	return &fakeTunnel{nextPID: 9001}
+}
+
+func (f *fakeTunnel) StartReverseTunnel(_ context.Context, _ int, _, _ string, llmPort int) (int, error) {
+	f.started = append(f.started, llmPort)
+	pid := f.nextPID
+	f.nextPID++
+	return pid, nil
+}
+
+func (f *fakeTunnel) Stop(pid int) error {
+	f.stopped = append(f.stopped, pid)
+	return nil
+}
+
 func newTestApp(t *testing.T, fakeS *fakeSBX, fakeR *fakeRex) (*App, *bytes.Buffer, *bytes.Buffer) {
 	t.Helper()
 	tmp := t.TempDir()
@@ -104,6 +126,7 @@ func newTestApp(t *testing.T, fakeS *fakeSBX, fakeR *fakeRex) (*App, *bytes.Buff
 		Stdin:       strings.NewReader(""),
 		SBX:         fakeS,
 		Rex:         fakeR,
+		Tunnel:      newFakeTunnel(),
 		PortChecker: func(int) bool { return true },
 		Now:         func() time.Time { return time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC) },
 	}
@@ -192,5 +215,41 @@ func TestAttachMutuallyExclusiveFlags(t *testing.T) {
 
 	if code := app.Run(context.Background(), []string{"attach", "alpha", "--gui", "--tty"}); code != ExitInvalidArgs {
 		t.Fatalf("expected ExitInvalidArgs (%d), got %d", ExitInvalidArgs, code)
+	}
+}
+
+func TestUpWithHostLLMStartsAndStopsTunnel(t *testing.T) {
+	wsDir := t.TempDir()
+	fakeS := newFakeSBX()
+	fakeR := newFakeRex()
+	fakeT := newFakeTunnel()
+	app, stdout, stderr := newTestApp(t, fakeS, fakeR)
+	app.Tunnel = fakeT
+
+	code := app.Run(context.Background(), []string{"up", wsDir, "--name", "llmws", "--host-llm", "11434", "--host-llm-model", "llama3.2"})
+	if code != ExitOK {
+		t.Fatalf("up --host-llm exit=%d, stderr=%s", code, stderr.String())
+	}
+	if len(fakeT.started) != 1 || fakeT.started[0] != 11434 {
+		t.Fatalf("expected tunnel started for port 11434, got %+v", fakeT.started)
+	}
+	if !strings.Contains(stdout.String(), "host-llm: http://127.0.0.1:11434/v1 (model: llama3.2)") {
+		t.Fatalf("unexpected stdout: %s", stdout.String())
+	}
+
+	reg, err := config.Load(app.ConfigPath)
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	ws := reg.Workspaces["llmws"]
+	if ws == nil || ws.HostLLMTunnelPID != 9001 || ws.HostLLMModel != "llama3.2" {
+		t.Fatalf("unexpected workspace host-llm metadata: %+v", ws)
+	}
+
+	if code := app.Run(context.Background(), []string{"down", "llmws", "--rm"}); code != ExitOK {
+		t.Fatalf("down exit=%d", code)
+	}
+	if len(fakeT.stopped) != 1 || fakeT.stopped[0] != 9001 {
+		t.Fatalf("expected tunnel pid 9001 stopped, got %+v", fakeT.stopped)
 	}
 }

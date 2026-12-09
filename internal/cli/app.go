@@ -20,6 +20,7 @@ import (
 	"github.com/tsureshkumar/incubate/rex-orch-cli/internal/rexclient"
 	"github.com/tsureshkumar/incubate/rex-orch-cli/internal/sbx"
 	"github.com/tsureshkumar/incubate/rex-orch-cli/internal/sshkeys"
+	"github.com/tsureshkumar/incubate/rex-orch-cli/internal/tunnel"
 )
 
 const (
@@ -56,6 +57,7 @@ type App struct {
 	Stdin       io.Reader
 	SBX         sbx.Runner
 	Rex         rexclient.Client
+	Tunnel      tunnel.Manager
 	PortChecker ports.AvailabilityChecker
 	Now         func() time.Time
 }
@@ -104,6 +106,9 @@ func (a *App) ensureRunners() {
 	}
 	if a.Rex == nil {
 		a.Rex = rexclient.NewExecClient(a.Verbose, a.Stderr)
+	}
+	if a.Tunnel == nil {
+		a.Tunnel = tunnel.NewSSHManager(a.Verbose, a.Stderr)
 	}
 	if a.PortChecker == nil {
 		a.PortChecker = ports.DefaultChecker
@@ -168,9 +173,13 @@ func (a *App) cmdUp(ctx context.Context, args []string) error {
 	var wsName string
 	var tailscale bool
 	var template string
+	var hostLLM string
+	var hostLLMModel string
 	fs.StringVar(&wsName, "name", "", "Workspace name")
 	fs.BoolVar(&tailscale, "tailscale", false, "Enable Tailscale MagicDNS on rex server")
 	fs.StringVar(&template, "template", config.DefaultTemplate, "sbx microVM template image")
+	fs.StringVar(&hostLLM, "host-llm", "", "Host LLM port (e.g. 11434) or URL to bridge into the microVM")
+	fs.StringVar(&hostLLMModel, "host-llm-model", "", "Default model ID for --host-llm")
 	var pos []string
 	if err := parseInterspersed(fs, args, &pos); err != nil {
 		return exitErr(ExitInvalidArgs, "%v", err)
@@ -240,6 +249,34 @@ func (a *App) cmdUp(ctx context.Context, args []string) error {
 		return exitErr(ExitRuntime, "%v", err)
 	}
 
+	var hostLLMEndpoint string
+	var tunnelPID int
+	if hostLLM != "" {
+		var llmPort int
+		hostLLMEndpoint, llmPort, err = tunnel.ResolveEndpoint(hostLLM)
+		if err != nil {
+			return exitErr(ExitInvalidArgs, "%v", err)
+		}
+		if hostLLMModel == "" {
+			hostLLMModel = tunnel.DefaultHostLLMModel
+		}
+		if prev := reg.Workspaces[wsName]; prev != nil && prev.HostLLMTunnelPID > 0 {
+			_ = a.Tunnel.Stop(prev.HostLLMTunnelPID)
+		}
+		if llmPort > 0 {
+			tunnelPID, err = a.Tunnel.StartReverseTunnel(ctx, port, config.DefaultSSHUser, privKeyPath, llmPort)
+			if err != nil {
+				return exitErr(ExitRuntime, "%v", err)
+			}
+		}
+		if err := a.configurePiHostLLM(ctx, sandboxName, hostLLMEndpoint, hostLLMModel); err != nil {
+			_ = a.Tunnel.Stop(tunnelPID)
+			return exitErr(ExitRuntime, "configure pi host-llm: %v", err)
+		}
+	} else {
+		hostLLMModel = ""
+	}
+
 	rexArgs := []string{"rex", "server", "start"}
 	tsHost := ""
 	if tailscale {
@@ -272,6 +309,9 @@ func (a *App) cmdUp(ctx context.Context, args []string) error {
 		TailscaleEnabled:  tailscale,
 		TailscaleHostname: tsHost,
 		TailscaleURL:      tsURL,
+		HostLLMEndpoint:   hostLLMEndpoint,
+		HostLLMModel:      hostLLMModel,
+		HostLLMTunnelPID:  tunnelPID,
 		Template:          template,
 		CreatedAt:         createdAt,
 		UpdatedAt:         now,
@@ -287,6 +327,9 @@ func (a *App) cmdUp(ctx context.Context, args []string) error {
 	_, _ = fmt.Fprintf(a.Stdout, "workspace %s ready (%s)\n", wsName, sshURI)
 	if tsURL != "" {
 		_, _ = fmt.Fprintf(a.Stdout, "tailscale: %s\n", tsURL)
+	}
+	if hostLLMEndpoint != "" {
+		_, _ = fmt.Fprintf(a.Stdout, "host-llm: %s (model: %s)\n", hostLLMEndpoint, hostLLMModel)
 	}
 	return nil
 }
@@ -477,6 +520,14 @@ func (a *App) cmdDown(ctx context.Context, args []string) error {
 		return exitErr(ExitNotFound, "workspace %q not found", wsName)
 	}
 
+	if ws.HostLLMTunnelPID > 0 {
+		_ = a.Tunnel.Stop(ws.HostLLMTunnelPID)
+		ws.HostLLMTunnelPID = 0
+		if !remove {
+			_ = config.Save(a.ConfigPath, reg)
+		}
+	}
+
 	liveMap, err := a.liveStatusMap(ctx)
 	if err != nil {
 		return exitErr(ExitRuntime, "%v", err)
@@ -556,6 +607,49 @@ if ! pgrep -x sshd >/dev/null 2>&1; then
 fi
 `, pubKey, pubKey)
 	_, err := a.SBX.ExecOutput(ctx, sandboxName, []string{"bash", "-c", script})
+	return err
+}
+
+func (a *App) configurePiHostLLM(ctx context.Context, sandboxName, endpoint, model string) error {
+	modelsDoc := map[string]any{
+		"providers": map[string]any{
+			"host-llm": map[string]any{
+				"baseUrl": endpoint,
+				"api":     "openai-completions",
+				"apiKey":  "host-llm",
+				"models": []map[string]any{
+					{"id": model},
+				},
+			},
+		},
+	}
+	settingsDoc := map[string]any{
+		"defaultProvider": "host-llm",
+		"defaultModel":    model,
+	}
+	modelsJSON, err := json.MarshalIndent(modelsDoc, "", "  ")
+	if err != nil {
+		return err
+	}
+	settingsJSON, err := json.MarshalIndent(settingsDoc, "", "  ")
+	if err != nil {
+		return err
+	}
+
+	script := fmt.Sprintf(`
+set -e
+mkdir -p /home/agent/.pi/agent
+cat <<'EOF' > /home/agent/.pi/agent/models.json
+%s
+EOF
+cat <<'EOF' > /home/agent/.pi/agent/settings.json
+%s
+EOF
+if command -v chown >/dev/null 2>&1 && [ "$(id -u)" = "0" ]; then
+  chown -R agent:agent /home/agent/.pi
+fi
+`, string(modelsJSON), string(settingsJSON))
+	_, err = a.SBX.ExecOutput(ctx, sandboxName, []string{"bash", "-c", script})
 	return err
 }
 

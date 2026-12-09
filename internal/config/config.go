@@ -32,6 +32,9 @@ type Workspace struct {
 	TailscaleEnabled  bool      `json:"tailscale_enabled"`
 	TailscaleHostname string    `json:"tailscale_hostname,omitempty"`
 	TailscaleURL      string    `json:"tailscale_url,omitempty"`
+	HostLLMEndpoint   string    `json:"host_llm_endpoint,omitempty"`
+	HostLLMModel      string    `json:"host_llm_model,omitempty"`
+	HostLLMTunnelPID  int       `json:"host_llm_tunnel_pid,omitempty"`
 	Template          string    `json:"template"`
 	CreatedAt         time.Time `json:"created_at"`
 	UpdatedAt         time.Time `json:"updated_at"`
