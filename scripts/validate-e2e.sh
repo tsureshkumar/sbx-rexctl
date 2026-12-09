@@ -84,6 +84,7 @@ ssh -o BatchMode=yes -o IdentitiesOnly=yes -i "${ALPHA_KEY}" -o StrictHostKeyChe
 echo "==> 3.3 Non-interactive 3-Pane / Verification Gate Smoke"
 "${REXCTL_BIN}" exec ws-alpha -- bash -c '
   set -euo pipefail
+  rex new default >/dev/null
   rex run --wait -- true
 '
 
