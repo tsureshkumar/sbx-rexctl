@@ -81,6 +81,11 @@ func (f *fakeRex) RegisterHost(_ context.Context, wsName, sshURI string) error {
 	return nil
 }
 
+func (f *fakeRex) UnregisterHost(_ context.Context, wsName string) error {
+	delete(f.registered, wsName)
+	return nil
+}
+
 func (f *fakeRex) Attach(_ context.Context, sshURI string, mode rexclient.AttachMode) error {
 	f.attached = append(f.attached, string(mode)+":"+sshURI)
 	return nil

@@ -10,6 +10,7 @@ import (
 	"io"
 	"os/exec"
 	"strings"
+	"time"
 )
 
 // SandboxInfo represents a live sandbox reported by `sbx ls`.
@@ -105,6 +106,7 @@ func (r *ExecRunner) ExecOutput(ctx context.Context, sandboxName string, command
 	args := append([]string{"exec", sandboxName, "--"}, command...)
 	r.logCmd(args)
 	cmd := exec.CommandContext(ctx, r.Binary, args...)
+	cmd.WaitDelay = 2 * time.Second
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return string(out), fmt.Errorf("sbx exec failed: %w: %s", err, strings.TrimSpace(string(out)))

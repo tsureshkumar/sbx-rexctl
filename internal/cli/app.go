@@ -496,6 +496,7 @@ func (a *App) cmdDown(ctx context.Context, args []string) error {
 				return exitErr(ExitRuntime, "%v", err)
 			}
 		}
+		_ = a.Rex.UnregisterHost(ctx, wsName)
 		delete(reg.Workspaces, wsName)
 		if err := config.Save(a.ConfigPath, reg); err != nil {
 			return exitErr(ExitRuntime, "%v", err)

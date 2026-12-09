@@ -20,6 +20,7 @@ const (
 // Client abstracts host `rex` CLI interactions for testing.
 type Client interface {
 	RegisterHost(ctx context.Context, wsName, sshURI string) error
+	UnregisterHost(ctx context.Context, wsName string) error
 	Attach(ctx context.Context, sshURI string, mode AttachMode) error
 }
 
@@ -45,13 +46,33 @@ func (c *ExecClient) logCmd(args []string) {
 	}
 }
 
-// RegisterHost registers sshURI in the local Rex host list.
+// RegisterHost registers sshURI in the local Rex host list, updating it if it already exists.
 func (c *ExecClient) RegisterHost(ctx context.Context, wsName, sshURI string) error {
 	args := []string{"hosts", "add", wsName, sshURI}
 	c.logCmd(args)
 	cmd := exec.CommandContext(ctx, c.Binary, args...)
 	if out, err := cmd.CombinedOutput(); err != nil {
+		if strings.Contains(string(out), "already exists") {
+			editArgs := []string{"hosts", "edit", wsName, "--endpoint", sshURI}
+			c.logCmd(editArgs)
+			editCmd := exec.CommandContext(ctx, c.Binary, editArgs...)
+			if editOut, editErr := editCmd.CombinedOutput(); editErr != nil {
+				return fmt.Errorf("rex hosts edit failed: %w: %s", editErr, strings.TrimSpace(string(editOut)))
+			}
+			return nil
+		}
 		return fmt.Errorf("rex hosts add failed: %w: %s", err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+// UnregisterHost removes wsName from the local Rex host list (best-effort).
+func (c *ExecClient) UnregisterHost(ctx context.Context, wsName string) error {
+	args := []string{"hosts", "remove", wsName}
+	c.logCmd(args)
+	cmd := exec.CommandContext(ctx, c.Binary, args...)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("rex hosts remove failed: %w: %s", err, strings.TrimSpace(string(out)))
 	}
 	return nil
 }
