@@ -219,6 +219,7 @@ func (a *App) cmdUp(ctx context.Context, args []string) error {
 	if _, existsInSBX := liveMap[sandboxName]; existsInSBX && reg.Workspaces[wsName] == nil {
 		return exitErr(ExitInvalidArgs, "orphan sandbox %q already exists in sbx; remove it with: sbx rm %s", sandboxName, sandboxName)
 	}
+	_, existsInSBX := liveMap[sandboxName]
 	isRunning := liveMap[sandboxName] == "running"
 
 	port, err := ports.Allocate(reg, wsName, isRunning, a.PortChecker)
@@ -235,13 +236,19 @@ func (a *App) cmdUp(ctx context.Context, args []string) error {
 	}
 
 	if !isRunning {
-		if err := a.SBX.Run(ctx, sbx.RunOptions{
-			SandboxName: sandboxName,
-			SSHPort:     port,
-			Template:    template,
-			HostPath:    canonicalPath,
-		}); err != nil {
-			return exitErr(ExitRuntime, "%v", err)
+		if existsInSBX {
+			if err := a.SBX.StartExisting(ctx, sandboxName); err != nil {
+				return exitErr(ExitRuntime, "%v", err)
+			}
+		} else {
+			if err := a.SBX.Run(ctx, sbx.RunOptions{
+				SandboxName: sandboxName,
+				SSHPort:     port,
+				Template:    template,
+				HostPath:    canonicalPath,
+			}); err != nil {
+				return exitErr(ExitRuntime, "%v", err)
+			}
 		}
 	}
 

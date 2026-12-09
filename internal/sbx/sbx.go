@@ -37,6 +37,7 @@ type IOStreams struct {
 // Runner abstracts `sbx` CLI invocations for unit testing.
 type Runner interface {
 	Run(ctx context.Context, opts RunOptions) error
+	StartExisting(ctx context.Context, sandboxName string) error
 	Exec(ctx context.Context, sandboxName string, cmd []string, streams IOStreams) (int, error)
 	ExecOutput(ctx context.Context, sandboxName string, cmd []string) (string, error)
 	Stop(ctx context.Context, sandboxName string) error
@@ -80,6 +81,17 @@ func (r *ExecRunner) Run(ctx context.Context, opts RunOptions) error {
 	cmd := exec.CommandContext(ctx, r.Binary, args...)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("sbx run failed: %w: %s", err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+// StartExisting restarts a previously created (stopped) sandbox without --template or --publish.
+func (r *ExecRunner) StartExisting(ctx context.Context, sandboxName string) error {
+	args := []string{"run", "--detach", "--name", sandboxName}
+	r.logCmd(args)
+	cmd := exec.CommandContext(ctx, r.Binary, args...)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("sbx run (restart) failed: %w: %s", err, strings.TrimSpace(string(out)))
 	}
 	return nil
 }

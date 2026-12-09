@@ -15,9 +15,10 @@ import (
 )
 
 type fakeSBX struct {
-	sandboxes map[string]string
-	runCalls  []sbx.RunOptions
-	execCalls [][]string
+	sandboxes    map[string]string
+	runCalls     []sbx.RunOptions
+	restartCalls []string
+	execCalls    [][]string
 	stopCalls []string
 	rmCalls   []string
 	execOut   map[string]string
@@ -33,6 +34,12 @@ func newFakeSBX() *fakeSBX {
 func (f *fakeSBX) Run(_ context.Context, opts sbx.RunOptions) error {
 	f.runCalls = append(f.runCalls, opts)
 	f.sandboxes[opts.SandboxName] = "running"
+	return nil
+}
+
+func (f *fakeSBX) StartExisting(_ context.Context, sandboxName string) error {
+	f.restartCalls = append(f.restartCalls, sandboxName)
+	f.sandboxes[sandboxName] = "running"
 	return nil
 }
 
@@ -251,5 +258,25 @@ func TestUpWithHostLLMStartsAndStopsTunnel(t *testing.T) {
 	}
 	if len(fakeT.stopped) != 1 || fakeT.stopped[0] != 9001 {
 		t.Fatalf("expected tunnel pid 9001 stopped, got %+v", fakeT.stopped)
+	}
+}
+
+func TestUpRestartsStoppedExistingSandbox(t *testing.T) {
+	wsDir := t.TempDir()
+	fakeS := newFakeSBX()
+	fakeR := newFakeRex()
+	app, _, stderr := newTestApp(t, fakeS, fakeR)
+
+	if code := app.Run(context.Background(), []string{"up", wsDir, "--name", "alpha"}); code != ExitOK {
+		t.Fatalf("initial up failed: %d (%s)", code, stderr.String())
+	}
+	if code := app.Run(context.Background(), []string{"down", "alpha"}); code != ExitOK {
+		t.Fatalf("down failed: %d (%s)", code, stderr.String())
+	}
+	if code := app.Run(context.Background(), []string{"up", wsDir, "--name", "alpha"}); code != ExitOK {
+		t.Fatalf("restart up failed: %d (%s)", code, stderr.String())
+	}
+	if len(fakeS.runCalls) != 1 || len(fakeS.restartCalls) != 1 || fakeS.restartCalls[0] != "rex-alpha" {
+		t.Fatalf("expected 1 Run and 1 StartExisting(rex-alpha), got run=%d restart=%+v", len(fakeS.runCalls), fakeS.restartCalls)
 	}
 }
