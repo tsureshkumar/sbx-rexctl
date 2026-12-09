@@ -62,3 +62,40 @@ func RemoveKeypair(keysDir, wsName string) error {
 	}
 	return nil
 }
+
+// AddToAgent loads privPath into the running ssh-agent (best-effort).
+func AddToAgent(privPath string) {
+	_ = exec.Command("ssh-add", privPath).Run()
+}
+
+// RemoveFromAgent unloads privPath from the running ssh-agent (best-effort).
+func RemoveFromAgent(privPath string) {
+	_ = exec.Command("ssh-add", "-d", privPath).Run()
+}
+
+// RefreshKnownHost updates ~/.ssh/known_hosts for [127.0.0.1]:<port> (best-effort)
+// so recycled ports do not trigger host-key mismatch or interactive yes/no prompts.
+func RefreshKnownHost(port int) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return
+	}
+	sshDir := filepath.Join(home, ".ssh")
+	if err := os.MkdirAll(sshDir, 0o700); err != nil {
+		return
+	}
+	knownHosts := filepath.Join(sshDir, "known_hosts")
+	target := fmt.Sprintf("[127.0.0.1]:%d", port)
+	_ = exec.Command("ssh-keygen", "-f", knownHosts, "-R", target).Run()
+
+	out, err := exec.Command("ssh-keyscan", "-p", fmt.Sprintf("%d", port), "-t", "ed25519", "127.0.0.1").Output()
+	if err != nil || len(out) == 0 {
+		return
+	}
+	f, err := os.OpenFile(knownHosts, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return
+	}
+	defer func() { _ = f.Close() }()
+	_, _ = f.Write(out)
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"os/exec"
 	"strings"
@@ -21,7 +22,7 @@ const (
 type Client interface {
 	RegisterHost(ctx context.Context, wsName, sshURI string) error
 	UnregisterHost(ctx context.Context, wsName string) error
-	Attach(ctx context.Context, sshURI string, mode AttachMode) error
+	Attach(ctx context.Context, sshURI, sshKeyPath string, mode AttachMode) error
 }
 
 // ExecClient invokes the host `rex` binary.
@@ -77,13 +78,31 @@ func (c *ExecClient) UnregisterHost(ctx context.Context, wsName string) error {
 	return nil
 }
 
-// Attach connects to sshURI in GUI or TTY mode.
-func (c *ExecClient) Attach(ctx context.Context, sshURI string, mode AttachMode) error {
+// Attach connects to sshURI in GUI mode (macOS Rex app) or TTY mode (interactive SSH into the microVM).
+func (c *ExecClient) Attach(ctx context.Context, sshURI, sshKeyPath string, mode AttachMode) error {
 	var cmd *exec.Cmd
 	if mode == AttachTTY {
-		args := []string{"-S", sshURI, "new"}
-		c.logCmd(args)
-		cmd = exec.CommandContext(ctx, c.Binary, args...)
+		u, err := url.Parse(sshURI)
+		if err != nil {
+			return fmt.Errorf("parse ssh uri %q: %w", sshURI, err)
+		}
+		user := u.User.Username()
+		if user == "" {
+			user = "agent"
+		}
+		port := u.Port()
+		if port == "" {
+			port = "22"
+		}
+		args := []string{"-t", "-o", "IdentitiesOnly=yes", "-p", port}
+		if sshKeyPath != "" {
+			args = append(args, "-i", sshKeyPath)
+		}
+		args = append(args, fmt.Sprintf("%s@%s", user, u.Hostname()))
+		if c.Verbose && c.LogOut != nil {
+			_, _ = fmt.Fprintf(c.LogOut, "+ ssh %s\n", strings.Join(args, " "))
+		}
+		cmd = exec.CommandContext(ctx, "ssh", args...)
 		cmd.Stdin = os.Stdin
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr

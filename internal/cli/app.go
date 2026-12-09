@@ -248,6 +248,8 @@ func (a *App) cmdUp(ctx context.Context, args []string) error {
 	if err := a.injectAuthorizedKey(ctx, sandboxName, pubKey); err != nil {
 		return exitErr(ExitRuntime, "%v", err)
 	}
+	sshkeys.AddToAgent(privKeyPath)
+	sshkeys.RefreshKnownHost(port)
 
 	var hostLLMEndpoint string
 	var tunnelPID int
@@ -375,7 +377,7 @@ func (a *App) cmdAttach(ctx context.Context, args []string) error {
 		mode = rexclient.AttachTTY
 	}
 	sshURI := fmt.Sprintf("ssh://%s@127.0.0.1:%d", ws.SSHUser, ws.SSHPort)
-	if err := a.Rex.Attach(ctx, sshURI, mode); err != nil {
+	if err := a.Rex.Attach(ctx, sshURI, ws.SSHKeyPath, mode); err != nil {
 		return exitErr(ExitRuntime, "%v", err)
 	}
 	return nil
@@ -555,6 +557,7 @@ func (a *App) cmdDown(ctx context.Context, args []string) error {
 		if err := sshkeys.RemoveKeypair(a.KeysDir, wsName); err != nil {
 			return exitErr(ExitRuntime, "%v", err)
 		}
+		sshkeys.RemoveFromAgent(ws.SSHKeyPath)
 	}
 
 	if a.JSON {

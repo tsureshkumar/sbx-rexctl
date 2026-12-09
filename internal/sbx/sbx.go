@@ -125,7 +125,7 @@ func (r *ExecRunner) Stop(ctx context.Context, sandboxName string) error {
 }
 
 func (r *ExecRunner) Remove(ctx context.Context, sandboxName string) error {
-	args := []string{"rm", sandboxName}
+	args := []string{"rm", "--force", sandboxName}
 	r.logCmd(args)
 	cmd := exec.CommandContext(ctx, r.Binary, args...)
 	if out, err := cmd.CombinedOutput(); err != nil {
