@@ -482,7 +482,9 @@ func (a *App) cmdDown(ctx context.Context, args []string) error {
 		return exitErr(ExitRuntime, "%v", err)
 	}
 	if liveMap[ws.SandboxName] == "running" {
-		_, _ = a.SBX.ExecOutput(ctx, ws.SandboxName, []string{"rex", "server", "stop"})
+		stopCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		_, _ = a.SBX.ExecOutput(stopCtx, ws.SandboxName, []string{"rex", "server", "stop"})
+		cancel()
 		if err := a.SBX.Stop(ctx, ws.SandboxName); err != nil {
 			return exitErr(ExitRuntime, "%v", err)
 		}

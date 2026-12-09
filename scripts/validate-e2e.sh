@@ -12,12 +12,13 @@ mkdir -p "${WS_ALPHA}" "${WS_BETA}"
 
 cleanup() {
   echo "==> Cleaning up E2E workspaces"
-  "${REXCTL_BIN}" down ws-alpha --rm >/dev/null 2>&1 || true
-  "${REXCTL_BIN}" down ws-beta --rm >/dev/null 2>&1 || true
-  sbx stop rex-ws-alpha >/dev/null 2>&1 || true
-  sbx rm rex-ws-alpha >/dev/null 2>&1 || true
-  sbx stop rex-ws-beta >/dev/null 2>&1 || true
-  sbx rm rex-ws-beta >/dev/null 2>&1 || true
+  for ws in ws-alpha ws-beta; do
+    "${REXCTL_BIN}" down "${ws}" --rm >/dev/null 2>&1 || true
+    if sbx ls 2>/dev/null | grep -q "rex-${ws}"; then
+      sbx stop "rex-${ws}" >/dev/null 2>&1 || true
+      sbx rm "rex-${ws}" >/dev/null 2>&1 || true
+    fi
+  done
   rm -rf "${TMP_ROOT}"
 }
 trap cleanup EXIT
@@ -47,11 +48,13 @@ echo "${LS_JSON}" | grep -q '"workspace": "ws-beta"'
 echo "${LS_JSON}" | grep -q '"status": "running"'
 
 echo "==> 3.2 Host Isolation & Security Audit"
-if pgrep -fl "(^|/)rex server" >/dev/null 2>&1 || pgrep -xl "pi" >/dev/null 2>&1; then
-  echo "ERROR: found rex server or pi process running directly on host:" >&2
-  pgrep -fl "(^|/)rex server" >&2 || true
+if pgrep -xl "pi" >/dev/null 2>&1; then
+  echo "ERROR: found 'pi' process running directly on host:" >&2
   pgrep -xl "pi" >&2 || true
   exit 1
+fi
+if pgrep -fl "(^|/)rex server" >/dev/null 2>&1; then
+  echo "NOTE: host 'rex server' is running (expected if you use Rex locally on Mac); verifying sandbox isolation."
 fi
 
 # Verify host ~/.ssh and ws-beta are unreachable from inside ws-alpha
