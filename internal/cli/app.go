@@ -533,10 +533,28 @@ func (a *App) liveStatusMap(ctx context.Context) (map[string]string, error) {
 }
 
 func (a *App) injectAuthorizedKey(ctx context.Context, sandboxName, pubKey string) error {
-	script := fmt.Sprintf(
-		"mkdir -p /home/agent/.ssh && chmod 700 /home/agent/.ssh && touch /home/agent/.ssh/authorized_keys && chmod 600 /home/agent/.ssh/authorized_keys && grep -qxF %q /home/agent/.ssh/authorized_keys || printf '%%s\\n' %q >> /home/agent/.ssh/authorized_keys",
-		pubKey, pubKey,
-	)
+	script := fmt.Sprintf(`
+set -e
+mkdir -p /home/agent/.ssh
+chmod 700 /home/agent/.ssh
+touch /home/agent/.ssh/authorized_keys
+chmod 600 /home/agent/.ssh/authorized_keys
+grep -qxF %q /home/agent/.ssh/authorized_keys || printf '%%s\n' %q >> /home/agent/.ssh/authorized_keys
+if command -v chown >/dev/null 2>&1 && [ "$(id -u)" = "0" ]; then
+  chown -R agent:agent /home/agent/.ssh
+fi
+if ! pgrep -x sshd >/dev/null 2>&1; then
+  if [ "$(id -u)" = "0" ]; then
+    mkdir -p /run/sshd && chmod 0755 /run/sshd
+    [ -f /etc/ssh/ssh_host_ed25519_key ] || ssh-keygen -A
+    /usr/sbin/sshd
+  else
+    sudo -n mkdir -p /run/sshd && sudo -n chmod 0755 /run/sshd
+    [ -f /etc/ssh/ssh_host_ed25519_key ] || sudo -n ssh-keygen -A
+    sudo -n /usr/sbin/sshd
+  fi
+fi
+`, pubKey, pubKey)
 	_, err := a.SBX.ExecOutput(ctx, sandboxName, []string{"bash", "-c", script})
 	return err
 }

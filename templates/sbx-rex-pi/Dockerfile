@@ -49,7 +49,9 @@ RUN if [ -n "${REX_BIN_URL}" ]; then \
 
 # Hardened SSH config (key-only auth for user `agent`, no static keys baked)
 COPY 99-rexctl.conf /etc/ssh/sshd_config.d/99-rexctl.conf
-RUN sshd -t
+RUN sshd -t \
+  && printf 'agent ALL=(ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/agent \
+  && chmod 0440 /etc/sudoers.d/agent
 
 # Pre-configured Pi settings & rex-orchestrator skill
 RUN jq -n --arg p "${PI_DEFAULT_PROVIDER}" --arg m "${PI_DEFAULT_MODEL}" \
