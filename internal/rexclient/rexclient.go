@@ -47,11 +47,11 @@ func (c *ExecClient) logCmd(args []string) {
 
 // RegisterHost registers sshURI in the local Rex host list.
 func (c *ExecClient) RegisterHost(ctx context.Context, wsName, sshURI string) error {
-	args := []string{"host", "add", wsName, sshURI}
+	args := []string{"hosts", "add", wsName, sshURI}
 	c.logCmd(args)
 	cmd := exec.CommandContext(ctx, c.Binary, args...)
 	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("rex host add failed: %w: %s", err, strings.TrimSpace(string(out)))
+		return fmt.Errorf("rex hosts add failed: %w: %s", err, strings.TrimSpace(string(out)))
 	}
 	return nil
 }
