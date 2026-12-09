@@ -58,17 +58,20 @@ func (c *ExecClient) RegisterHost(ctx context.Context, wsName, sshURI string) er
 
 // Attach connects to sshURI in GUI or TTY mode.
 func (c *ExecClient) Attach(ctx context.Context, sshURI string, mode AttachMode) error {
-	var args []string
+	var cmd *exec.Cmd
 	if mode == AttachTTY {
-		args = []string{"-S", sshURI}
+		args := []string{"-S", sshURI, "new"}
+		c.logCmd(args)
+		cmd = exec.CommandContext(ctx, c.Binary, args...)
+		cmd.Stdin = os.Stdin
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
 	} else {
-		args = []string{"--gui", "-S", sshURI}
+		if c.Verbose && c.LogOut != nil {
+			_, _ = fmt.Fprintln(c.LogOut, "+ open -a Rex")
+		}
+		cmd = exec.CommandContext(ctx, "open", "-a", "Rex")
 	}
-	c.logCmd(args)
-	cmd := exec.CommandContext(ctx, c.Binary, args...)
-	cmd.Stdin = os.Stdin
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("rex attach failed: %w", err)
 	}
