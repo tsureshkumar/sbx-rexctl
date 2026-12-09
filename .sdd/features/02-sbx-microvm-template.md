@@ -35,7 +35,7 @@
 
 ## 4. Pre-Configured Pi & Rex Wiring
 
-1. **`/home/agent/.pi/agent/settings.json`:** Pre-populated with `defaultProvider` and `defaultModel` (parameterized via build `ARG`s `PI_DEFAULT_PROVIDER` / `PI_DEFAULT_MODEL`) so `pi` boots directly to its ready prompt without blocking on interactive model selection.
+1. **`/home/agent/.pi/agent/settings.json`:** Pre-populated with `defaultProvider` and `defaultModel` (parameterized via build `ARG`s `PI_DEFAULT_PROVIDER` / `PI_DEFAULT_MODEL`) so `pi` boots directly to its ready prompt without blocking on interactive model selection. When `rexctl up --host-llm` is used, `rexctl` updates `settings.json` and writes `/home/agent/.pi/agent/models.json` with a `host-llm` OpenAI-compatible provider pointing to the forwarded endpoint.
 2. **Rex Lifecycle Hooks:** `rex skill setup` executed as `agent` during image build so `~/.pi/skills/` and Rex pane status hooks (`working` / `waiting` / `idle`) are active on microVM boot.
 3. **Orchestrator Skill:** `/home/agent/.pi/skills/rex-orchestrator/SKILL.md` baked in (see [03-orchestrator-skill.md](./03-orchestrator-skill.md)).
 

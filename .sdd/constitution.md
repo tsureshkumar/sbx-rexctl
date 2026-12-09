@@ -11,6 +11,7 @@
 2. **Thin-Client Presentation Only:** macOS, iPhone, and iPad Rex apps act strictly as thin GUI/terminal clients attaching over loopback SSH (`127.0.0.1:<port>`) or authenticated Tailscale MagicDNS. Closing a client MUST leave the `sbx` microVM and its Rex panes running.
 3. **MicroVM Isolation (`sbx`), Not Shared-Kernel Containers:** Each workspace runs in its own `sbx` microVM booted from the `sbx-rex-pi` template image, mounted **exclusively** to the canonical `<HOST_WORKSPACE_PATH>`.
 4. **No Host Socket Bridging:** Host `REX_SERVER` sockets, `~/.ssh`, cloud credentials (`~/.aws`, `~/.config/gcloud`, etc.), and other workspaces MUST NEVER be mounted or bridged into an `sbx` microVM.
+5. **Single-Port Host-LLM Bridging Only:** When `--host-llm` is enabled, `rexctl` may forward **only** the single specified loopback LLM port into the microVM via a scoped SSH reverse tunnel (`127.0.0.1:<port> -> 127.0.0.1:<port>`), and MUST terminate that tunnel on `rexctl down`.
 
 ---
 

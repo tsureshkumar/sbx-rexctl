@@ -30,6 +30,9 @@ Mode `0600` (directory `0700`), written atomically (temp file + `os.Rename`).
       "tailscale_enabled": true,
       "tailscale_hostname": "rex-ws-alpha",
       "tailscale_url": "https://rex-ws-alpha.tailnet.ts.net",
+      "host_llm_endpoint": "http://127.0.0.1:11434/v1",
+      "host_llm_model": "llama3.2",
+      "host_llm_tunnel_pid": 41234,
       "template": "sbx-rex-pi",
       "created_at": "2026-12-09T09:00:00Z",
       "updated_at": "2026-12-09T09:05:00Z"
@@ -50,11 +53,11 @@ Global flags: `--config <path>`, `--json`, `--verbose` (`-v`).
 
 | Subcommand | Behavior |
 | --- | --- |
-| `rexctl up <path> [--name <ws>] [--tailscale] [--template <image>]` | Canonicalize `<path>` (reject `/` or `$HOME`); derive/validate `<ws>` (`^[a-z0-9][a-z0-9-]{0,31}$`); reconcile `sbx ls` (idempotent if same path, exit `2` if path conflict); allocate port `2222–2299` and keypair; run `sbx run --name rex-<ws> --publish 127.0.0.1:<port>:22 --template <template> <path>`; inject pubkey & start `sshd`; run `rex server start` (with `--tailscale --tailscale-hostname=rex-<ws>` if requested); register `ssh://agent@127.0.0.1:<port>` in local Rex; persist `workspaces.json`. |
+| `rexctl up <path> [--name <ws>] [--tailscale] [--template <image>] [--host-llm <port\|url>] [--host-llm-model <id>]` | Canonicalize `<path>` (reject `/` or `$HOME`); derive/validate `<ws>` (`^[a-z0-9][a-z0-9-]{0,31}$`); reconcile `sbx ls` (idempotent if same path, exit `2` if path conflict, or if orphan `rex-<ws>` exists in `sbx`); allocate port `2222–2299` and keypair; run `sbx run --detach --name rex-<ws> --publish 127.0.0.1:<port>:22 --template <template> shell <path>`; inject pubkey & start `sshd`; if `--host-llm` is set, start a single-port SSH reverse tunnel (for localhost/port) and write `/home/agent/.pi/agent/models.json` + `settings.json`; run `rex server start` (with `--tailscale --tailscale-hostname=rex-<ws>` if requested); register `ssh://agent@127.0.0.1:<port>` in local Rex; persist `workspaces.json`. |
 | `rexctl attach <ws> [--gui \| --tty]` | Mutually exclusive `--gui` (default) / `--tty`. Verify `rex-<ws>` is running (else exit `3`); launch macOS Rex GUI or `rex -S ssh://agent@127.0.0.1:<port>`. |
 | `rexctl ls` | Join `workspaces.json` with live `sbx ls` by `rex-<ws>`; flag `running`, `stopped`, `missing`, `orphan`; render table or `--json`. |
 | `rexctl exec <ws> -- <cmd...>` | Verify `rex-<ws>` is running; execute `sbx exec` streaming stdio and propagating remote exit code. |
-| `rexctl down <ws> [--rm]` | Best-effort `sbx exec rex-<ws> -- rex server stop`; `sbx stop rex-<ws>`; if `--rm`, remove microVM, delete entry from `workspaces.json` (freeing port), and remove workspace keypair. |
+| `rexctl down <ws> [--rm]` | Terminate any active `--host-llm` SSH tunnel PID; best-effort `sbx exec rex-<ws> -- rex server stop` (10s timeout); `sbx stop rex-<ws>`; if `--rm`, remove microVM, `rex hosts remove <ws>`, delete entry from `workspaces.json` (freeing port), and remove workspace keypair. |
 
 ---
 
