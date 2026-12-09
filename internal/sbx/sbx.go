@@ -68,9 +68,11 @@ func (r *ExecRunner) logCmd(args []string) {
 func (r *ExecRunner) Run(ctx context.Context, opts RunOptions) error {
 	args := []string{
 		"run",
+		"--detach",
 		"--name", opts.SandboxName,
 		"--publish", fmt.Sprintf("127.0.0.1:%d:22", opts.SSHPort),
 		"--template", opts.Template,
+		"shell",
 		opts.HostPath,
 	}
 	r.logCmd(args)
