@@ -14,6 +14,10 @@ cleanup() {
   echo "==> Cleaning up E2E workspaces"
   "${REXCTL_BIN}" down ws-alpha --rm >/dev/null 2>&1 || true
   "${REXCTL_BIN}" down ws-beta --rm >/dev/null 2>&1 || true
+  sbx stop rex-ws-alpha >/dev/null 2>&1 || true
+  sbx rm rex-ws-alpha >/dev/null 2>&1 || true
+  sbx stop rex-ws-beta >/dev/null 2>&1 || true
+  sbx rm rex-ws-beta >/dev/null 2>&1 || true
   rm -rf "${TMP_ROOT}"
 }
 trap cleanup EXIT
@@ -24,6 +28,14 @@ for bin in "${REXCTL_BIN}" sbx rex ssh; do
     exit 1
   fi
 done
+
+# Ensure no leftover E2E sandboxes from an aborted run remain
+"${REXCTL_BIN}" down ws-alpha --rm >/dev/null 2>&1 || true
+"${REXCTL_BIN}" down ws-beta --rm >/dev/null 2>&1 || true
+sbx stop rex-ws-alpha >/dev/null 2>&1 || true
+sbx rm rex-ws-alpha >/dev/null 2>&1 || true
+sbx stop rex-ws-beta >/dev/null 2>&1 || true
+sbx rm rex-ws-beta >/dev/null 2>&1 || true
 
 echo "==> 3.1 Multi-Workspace Provisioning"
 "${REXCTL_BIN}" up "${WS_ALPHA}" --name ws-alpha

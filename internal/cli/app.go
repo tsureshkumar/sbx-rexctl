@@ -207,6 +207,9 @@ func (a *App) cmdUp(ctx context.Context, args []string) error {
 	if err != nil {
 		return exitErr(ExitRuntime, "%v", err)
 	}
+	if _, existsInSBX := liveMap[sandboxName]; existsInSBX && reg.Workspaces[wsName] == nil {
+		return exitErr(ExitInvalidArgs, "orphan sandbox %q already exists in sbx; remove it with: sbx rm %s", sandboxName, sandboxName)
+	}
 	isRunning := liveMap[sandboxName] == "running"
 
 	port, err := ports.Allocate(reg, wsName, isRunning, a.PortChecker)
