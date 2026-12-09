@@ -34,3 +34,13 @@ docker run --rm --entrypoint /bin/bash "${IMAGE_TAG}" -c '
   fi
   echo "ALL CHECKS PASSED"
 '
+
+if command -v sbx >/dev/null 2>&1; then
+  echo "==> Loading ${IMAGE_TAG} into sbx template store"
+  TAR_TMP="$(mktemp -t sbx-rex-pi.XXXXXX.tar)"
+  trap 'rm -f "${TAR_TMP}"' EXIT
+  docker image save "${IMAGE_TAG}" -o "${TAR_TMP}"
+  sbx template load "${TAR_TMP}"
+else
+  echo "NOTE: 'sbx' not found on PATH; skipping 'sbx template load'."
+fi
