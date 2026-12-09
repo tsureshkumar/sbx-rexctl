@@ -16,7 +16,7 @@ cleanup() {
     "${REXCTL_BIN}" down "${ws}" --rm >/dev/null 2>&1 || true
     if sbx ls 2>/dev/null | grep -q "rex-${ws}"; then
       sbx stop "rex-${ws}" >/dev/null 2>&1 || true
-      sbx rm "rex-${ws}" >/dev/null 2>&1 || true
+      sbx rm --force "rex-${ws}" >/dev/null 2>&1 || true
     fi
   done
   rm -rf "${TMP_ROOT}"
@@ -34,9 +34,9 @@ done
 "${REXCTL_BIN}" down ws-alpha --rm >/dev/null 2>&1 || true
 "${REXCTL_BIN}" down ws-beta --rm >/dev/null 2>&1 || true
 sbx stop rex-ws-alpha >/dev/null 2>&1 || true
-sbx rm rex-ws-alpha >/dev/null 2>&1 || true
+sbx rm --force rex-ws-alpha >/dev/null 2>&1 || true
 sbx stop rex-ws-beta >/dev/null 2>&1 || true
-sbx rm rex-ws-beta >/dev/null 2>&1 || true
+sbx rm --force rex-ws-beta >/dev/null 2>&1 || true
 
 echo "==> 3.1 Multi-Workspace Provisioning"
 "${REXCTL_BIN}" up "${WS_ALPHA}" --name ws-alpha
