@@ -384,7 +384,7 @@ func (a *App) cmdAttach(ctx context.Context, args []string) error {
 		mode = rexclient.AttachTTY
 	}
 	sshURI := fmt.Sprintf("ssh://%s@127.0.0.1:%d", ws.SSHUser, ws.SSHPort)
-	if err := a.Rex.Attach(ctx, sshURI, ws.SSHKeyPath, mode); err != nil {
+	if err := a.Rex.Attach(ctx, sshURI, ws.SSHKeyPath, ws.HostPath, mode); err != nil {
 		return exitErr(ExitRuntime, "%v", err)
 	}
 	return nil

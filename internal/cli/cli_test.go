@@ -93,7 +93,7 @@ func (f *fakeRex) UnregisterHost(_ context.Context, wsName string) error {
 	return nil
 }
 
-func (f *fakeRex) Attach(_ context.Context, sshURI, _ string, mode rexclient.AttachMode) error {
+func (f *fakeRex) Attach(_ context.Context, sshURI, _, _ string, mode rexclient.AttachMode) error {
 	f.attached = append(f.attached, string(mode)+":"+sshURI)
 	return nil
 }
