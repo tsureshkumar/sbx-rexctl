@@ -1,0 +1,76 @@
+package rexclient
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"strings"
+)
+
+// AttachMode selects GUI or terminal attachment.
+type AttachMode string
+
+const (
+	AttachGUI AttachMode = "gui"
+	AttachTTY AttachMode = "tty"
+)
+
+// Client abstracts host `rex` CLI interactions for testing.
+type Client interface {
+	RegisterHost(ctx context.Context, wsName, sshURI string) error
+	Attach(ctx context.Context, sshURI string, mode AttachMode) error
+}
+
+// ExecClient invokes the host `rex` binary.
+type ExecClient struct {
+	Binary  string
+	Verbose bool
+	LogOut  io.Writer
+}
+
+// NewExecClient creates an ExecClient using `rex` on PATH.
+func NewExecClient(verbose bool, logOut io.Writer) *ExecClient {
+	return &ExecClient{
+		Binary:  "rex",
+		Verbose: verbose,
+		LogOut:  logOut,
+	}
+}
+
+func (c *ExecClient) logCmd(args []string) {
+	if c.Verbose && c.LogOut != nil {
+		_, _ = fmt.Fprintf(c.LogOut, "+ %s %s\n", c.Binary, strings.Join(args, " "))
+	}
+}
+
+// RegisterHost registers sshURI in the local Rex host list.
+func (c *ExecClient) RegisterHost(ctx context.Context, wsName, sshURI string) error {
+	args := []string{"host", "add", wsName, sshURI}
+	c.logCmd(args)
+	cmd := exec.CommandContext(ctx, c.Binary, args...)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("rex host add failed: %w: %s", err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+// Attach connects to sshURI in GUI or TTY mode.
+func (c *ExecClient) Attach(ctx context.Context, sshURI string, mode AttachMode) error {
+	var args []string
+	if mode == AttachTTY {
+		args = []string{"-S", sshURI}
+	} else {
+		args = []string{"--gui", "-S", sshURI}
+	}
+	c.logCmd(args)
+	cmd := exec.CommandContext(ctx, c.Binary, args...)
+	cmd.Stdin = os.Stdin
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("rex attach failed: %w", err)
+	}
+	return nil
+}
