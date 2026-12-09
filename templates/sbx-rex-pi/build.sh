@@ -29,7 +29,8 @@ docker run --rm --entrypoint /bin/bash "${IMAGE_TAG}" -c '
   jq -e ".defaultProvider and .defaultModel" /home/agent/.pi/agent/settings.json >/dev/null
   su - agent -c "test -r /home/agent/.pi/skills/rex-orchestrator/SKILL.md"
   if [ "'"${REQUIRE_REX}"'" = "1" ]; then
-    rex --version
+    command -v rex >/dev/null
+    rex --help >/dev/null
   fi
   echo "ALL CHECKS PASSED"
 '

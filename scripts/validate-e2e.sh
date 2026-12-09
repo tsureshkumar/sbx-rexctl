@@ -62,7 +62,7 @@ if ssh -o BatchMode=yes -o PubkeyAuthentication=no -o StrictHostKeyChecking=no -
   exit 1
 fi
 
-ssh -o BatchMode=yes -o IdentitiesOnly=yes -i "${ALPHA_KEY}" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p "${ALPHA_PORT}" agent@127.0.0.1 "rex --version && pi --version"
+ssh -o BatchMode=yes -o IdentitiesOnly=yes -i "${ALPHA_KEY}" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p "${ALPHA_PORT}" agent@127.0.0.1 "rex --help >/dev/null && pi --version"
 
 echo "==> 3.3 Non-interactive 3-Pane / Verification Gate Smoke"
 "${REXCTL_BIN}" exec ws-alpha -- bash -c '
