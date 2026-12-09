@@ -387,6 +387,9 @@ func (a *App) cmdAttach(ctx context.Context, args []string) error {
 	if err := a.Rex.Attach(ctx, sshURI, ws.SSHKeyPath, ws.HostPath, mode); err != nil {
 		return exitErr(ExitRuntime, "%v", err)
 	}
+	if mode == rexclient.AttachGUI {
+		_, _ = fmt.Fprintf(a.Stdout, "opened Rex app — select host %q (%s) in Rex before running commands (do not use Local)\n", wsName, sshURI)
+	}
 	return nil
 }
 

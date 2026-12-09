@@ -180,10 +180,15 @@ func TestUpLsAttachDownRmLifecycle(t *testing.T) {
 		t.Fatalf("unexpected ls entries: %+v", entries)
 	}
 
-	// 4. attach --tty
+	// 4. attach --tty and --gui reminder
 	code = app.Run(context.Background(), []string{"attach", "alpha", "--tty"})
 	if code != ExitOK || len(fakeR.attached) != 1 || fakeR.attached[0] != "tty:ssh://agent@127.0.0.1:2222" {
 		t.Fatalf("attach failed: code=%d attached=%+v", code, fakeR.attached)
+	}
+	stdout.Reset()
+	code = app.Run(context.Background(), []string{"attach", "alpha", "--gui"})
+	if code != ExitOK || !strings.Contains(stdout.String(), `select host "alpha"`) {
+		t.Fatalf("expected GUI host reminder, got code=%d stdout=%q", code, stdout.String())
 	}
 
 	// 5. down --rm
